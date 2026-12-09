@@ -1,0 +1,6 @@
+# relay's own demo workspace (created by `npm start` from this repo)
+demo-project/
+.relay/
+
+# server logs
+server-*.log

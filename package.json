@@ -1,0 +1,19 @@
+{
+  "name": "relay-orchestrator",
+  "version": "0.1.0",
+  "description": "Sequential agent relay: Claude Code -> Codex -> Muse -> next, handing off via git + HANDOFF.md",
+  "type": "module",
+  "bin": {
+    "relay": "./src/cli.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test",
+    "start": "node src/server.js",
+    "ui": "node src/server.js",
+    "cli": "node src/cli.js",
+    "stress": "node scripts/stress.js"
+  }
+}

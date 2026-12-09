@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[ relay ] — coding-agent relay</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">[ relay<span class="logo-dim">_</span> ]</div>
+    <div class="brand-sub">coding agents, one baton, no dead ends</div>
+  </div>
+  <div class="topbar-right">
+    <span id="run-pill" class="pill pill-idle">idle</span>
+    <span class="pill pill-token" title="The dashboard itself never calls a model">ui tokens: 0</span>
+  </div>
+</header>
+
+<main class="shell">
+  <section class="hero">
+    <h1>When one agent runs out,<br>the next one picks up the baton.</h1>
+    <p class="lede">Relay runs your coding agents one at a time. Each hands over through git commits and <code>HANDOFF.md</code> — so the next agent continues from exactly where the last stopped, instead of starting cold.</p>
+    <div class="hero-meta">
+      <span id="repo-path" class="mono dim">…</span>
+      <span class="dot-sep" aria-hidden="true">···</span>
+      <span id="branch-head" class="mono dim">…</span>
+    </div>
+  </section>
+
+  <section id="setup-card" class="panel setup hidden">
+    <div class="panel-head"><span class="corner">+</span> first run <span class="corner">+</span></div>
+    <p>This folder is not a relay project yet. Create a demo workspace here — it runs <code>git init</code> plus <code>relay init</code> (config, handoff, agent instructions), all locally.</p>
+    <div class="row">
+      <input id="setup-goal" type="text" placeholder="Goal for your agents, e.g. Build a landing page with a working contact form">
+      <button id="btn-init" class="btn btn-primary">Initialize demo workspace</button>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="panel col-agents">
+      <div class="panel-head"><span class="corner">+</span> agent order <span class="corner">+</span></div>
+      <p class="panel-note">Priority top → bottom. Last enabled agent is the last resort before relay waits for a quota reset.</p>
+      <ol id="agent-list" class="agent-list"></ol>
+      <div class="divider" aria-hidden="true"></div>
+      <label class="field-label" for="goal-input">Goal</label>
+      <textarea id="goal-input" rows="2" spellcheck="false"></textarea>
+      <label class="field-label" for="verify-input">Verify command <span class="dim">(plain command, runs after a leg claims done)</span></label>
+      <input id="verify-input" type="text" class="mono" placeholder="npm test">
+      <button id="btn-save-goal" class="btn btn-ghost">Save goal + verify</button>
+    </section>
+
+    <section class="panel col-main">
+      <div class="panel-head"><span class="corner">+</span> live leg <span class="corner">+</span></div>
+      <div class="run-controls">
+        <button id="btn-run" class="btn btn-primary">▶ Run relay</button>
+        <select id="leg-select" aria-label="Run single leg"></select>
+        <button id="btn-run-leg" class="btn">Run one leg</button>
+        <button id="btn-stop" class="btn btn-danger" disabled>Stop</button>
+      </div>
+      <p class="panel-note">Pressing Run is the <strong>only</strong> action here that spends model tokens — it launches a real agent CLI. Everything else on this page is local and free.</p>
+      <pre id="console" class="console" aria-live="polite"><span class="dim">┌─ waiting for a run · output streams here ─────────────</span>
+</pre>
+      <div class="run-summary-wrap">
+        <div class="divider" aria-hidden="true"></div>
+        <div id="run-summary" class="run-summary dim">No run yet this session.</div>
+      </div>
+    </section>
+  </div>
+
+  <div class="grid grid-2">
+    <section class="panel">
+      <div class="panel-head"><span class="corner">+</span> handoff <span class="corner">+</span></div>
+      <div class="handoff-meta mono">
+        <span id="handoff-status">STATUS: …</span>
+        <span class="dim">·</span><span id="brief-size" class="dim">brief ≈ … tokens</span>
+      </div>
+      <textarea id="handoff-editor" class="editor mono" rows="14" spellcheck="false"></textarea>
+      <div class="row">
+        <button id="btn-save-handoff" class="btn btn-ghost">Save handoff</button>
+        <span id="save-note" class="dim small"></span>
+      </div>
+      <p class="panel-note">This file is the baton. Agents update it as they work; the next agent reads it before touching code.</p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><span class="corner">+</span> recent commits <span class="corner">+</span></div>
+      <ol id="commit-list" class="commit-list mono"></ol>
+      <div class="divider" aria-hidden="true"></div>
+      <div class="panel-head inner"><span class="corner">+</span> how to use relay <span class="corner">+</span></div>
+      <ol class="guide">
+        <li><strong>Initialize.</strong> Point relay at a git repo (button above, or <code>relay init</code> in a terminal). Write the goal into <code>HANDOFF.md</code>.</li>
+        <li><strong>Order your agents.</strong> Claude, Codex, Muse — any subset, any order. Enable only CLIs you have installed and signed in.</li>
+        <li><strong>Set a verify command.</strong> e.g. <code>npm test</code>. A leg only counts as done when the handoff says <code>STATUS: done</code> <em>and</em> verify passes.</li>
+        <li><strong>Run one leg first.</strong> Smoke-test a single agent before a full relay. Watch the console; stop anytime.</li>
+        <li><strong>Run the relay.</strong> Each agent works, commits, updates the handoff, then passes the baton. Rate-limited agents are skipped; when all are out, relay waits for the earliest reset.</li>
+      </ol>
+      <div class="token-box mono">
+        tokens spent by this dashboard: <strong>0</strong><br>
+        tokens spent per agent leg: whatever that CLI uses<br>
+        <span class="dim">next-agent brief ≈ 500–1,000 tokens typical (estimate above)</span>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="footer mono dim">
+  [ relay ] · sequential by design — parallel agents on one checkout collide · MIT
+</footer>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
