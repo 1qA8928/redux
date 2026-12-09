@@ -34,7 +34,7 @@ test("web UI server: status, init via API, agent toggle, static page", async () 
     await waitHealth();
 
     const page = await (await fetch(`${BASE}/`)).text();
-    assert.match(page, /\[ relay/);
+    assert.match(page, /\[ redux/);
     assert.match(page, /tokens spent by this dashboard/);
 
     let status = await (await fetch(`${BASE}/api/status`)).json();

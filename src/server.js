@@ -88,11 +88,11 @@ async function handleRun(body) {
       maxRounds: body.maxRounds ? parseInt(body.maxRounds, 10) : undefined,
     });
     lastRun = { done: result.done, stopped: !!result.stopped, summary: result.summary, at: new Date().toISOString() };
-    broadcast(`[relay] run finished: done=${result.done} stopped=${!!result.stopped}\n`);
+    broadcast(`[redux] run finished: done=${result.done} stopped=${!!result.stopped}\n`);
     return { started: true, done: result.done };
   } catch (e) {
     lastRun = { done: false, error: e.message, at: new Date().toISOString() };
-    broadcast(`[relay] run error: ${e.message}\n`);
+    broadcast(`[redux] run error: ${e.message}\n`);
     return { started: true, error: e.message };
   } finally {
     process.stdout.write = origOut;
@@ -183,8 +183,8 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`[relay] UI at http://${HOST}:${PORT}  (repo: ${REPO})`);
-  console.log("[relay] dashboard uses 0 model tokens; only Run legs spend tokens");
+  console.log(`[redux] UI at http://${HOST}:${PORT}  (repo: ${REPO})`);
+  console.log("[redux] dashboard uses 0 model tokens; only Run legs spend tokens");
 });
 
 export { server, statusPayload };

@@ -1,4 +1,4 @@
-# relay
+# redux
 
 A small orchestrator that runs coding agents **one at a time**, in a priority
 order, handing work over through git + `HANDOFF.md`. When an agent hits its
@@ -30,7 +30,7 @@ Open http://127.0.0.1:4173 and:
 4. **Run one leg** — smoke-test a single agent. Watch the live console. Stop anytime.
 5. **Run relay** — full sequential baton-pass. Rate-limited agents are skipped; when all are exhausted, relay waits for the earliest known reset.
 
-The layout is ASCII-flavoured but restrained: corner ticks, `[ relay ]`
+The layout is ASCII-flavoured but restrained: corner ticks, `[ redux ]`
 logo, dotted dividers — the rest is a modern control surface.
 
 API (local only): `/api/healthz`, `/api/status`, `/api/brief`,
@@ -52,12 +52,12 @@ Requires Node >= 18, git, and at least one agent CLI signed in.
 
 ```bash
 cd <your-project>          # a git repo
-relay init --goal "Build X"
+redux init --goal "Build X"
 # edit relay.toml: goal, verify_command, agent order
-relay run                    # full relay
-relay run --agent muse       # one smoke-test leg only
-relay status
-relay brief                  # preview what the next agent receives
+redux run                    # full relay
+redux run --agent muse       # one smoke-test leg only
+redux status
+redux brief                  # preview what the next agent receives
 ```
 
 Run from this folder without installing: `node src/cli.js <command>`.
@@ -97,7 +97,7 @@ Notes:
 
 ## Handoff protocol
 
-`relay init` creates:
+`redux init` creates:
 
 - `HANDOFF.md` — goal, status, done, decisions incl. rejected, files
   touched, verify commands + results, smallest next step.

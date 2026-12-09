@@ -1,10 +1,10 @@
 {
-  "name": "relay-orchestrator",
+  "name": "redux",
   "version": "0.1.0",
-  "description": "Sequential agent relay: Claude Code -> Codex -> Muse -> next, handing off via git + HANDOFF.md",
+  "description": "Redux: sequential coding-agent relay — Claude Code -> Codex -> Muse -> next, handing off via git + HANDOFF.md",
   "type": "module",
   "bin": {
-    "relay": "./src/cli.js"
+    "redux": "./src/cli.js"
   },
   "engines": {
     "node": ">=18"
