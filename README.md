@@ -22,6 +22,14 @@ node src/server.js --repo=~/my-project   # UI against a specific project
 # RELAY_PORT=4173 RELAY_HOST=127.0.0.1 npm start
 ```
 
+## Desktop app
+
+Double-click `Redux.bat` (or run `npm run desktop`). It starts the same
+local dashboard and opens it in its own Edge/Chrome app window — no terminal
+typing, no browser tabs. Closing the window stops the server. Flags match the
+server (`--repo`, `--port`, `--host`), plus `--browser=edge|chrome|auto` and
+`--no-browser` for server-only mode.
+
 Open http://127.0.0.1:4173 and:
 
 1. **Initialize** — creates the demo workspace (`git init` + relay files) if this folder is not a relay project yet.
@@ -35,7 +43,9 @@ logo, dotted dividers — the rest is a modern control surface.
 
 API (local only): `/api/healthz`, `/api/status`, `/api/brief`,
 `/api/events` (SSE console), `/api/run`, `/api/stop`, `/api/init-repo`,
-`/api/agent-toggle`, `/api/agent-move`, `/api/handoff`, `/api/goal`.
+`/api/agent-toggle`, `/api/agent-move`, `/api/handoff` (GET + POST),
+`/api/goal`, `/api/detect`, `/api/doctor`, `/api/export`, `/api/import`
+(POST).
 
 Stress probe (never triggers a run, so zero tokens):
 `npm run stress` against a running server.
@@ -55,10 +65,20 @@ cd <your-project>          # a git repo
 redux init --goal "Build X"
 # edit relay.toml: goal, verify_command, agent order
 redux run                    # full relay
-redux run --agent muse       # one smoke-test leg only
+redux run --agent muse       # one smoke-test turn only
+redux doctor                 # which agent apps are installed (zero tokens)
 redux status
 redux brief                  # preview what the next agent receives
+redux export --out state.json   # carry relay state to another project
+redux import state.json         # ...and load it there
 ```
+
+No human typing is needed to onboard a project: `redux init` (or the
+dashboard's Initialize button) detects the goal (package.json description,
+README heading) and the verify command (`npm test`, `cargo test`,
+`pytest`, `go test ./...`, `dotnet test`, `make test`, …) from the repo
+itself. `redux detect` shows what was found; `redux detect --apply`
+writes it into an existing project.
 
 Run from this folder without installing: `node src/cli.js <command>`.
 
@@ -141,6 +161,31 @@ time is irrelevant here — legs are dominated by model/API latency. This
 implementation is zero-dependency Node so it runs anywhere Node runs,
 with the same module shape (config / git / brief / limits / agents /
 runner). Porting the loop to Rust later does not change the protocol.
+
+## Tokens: what is free, what is not
+
+Free (zero model tokens, works offline): the dashboard, `detect`,
+`doctor`, `export`/`import`, brief previews, init, and every button
+except Run. These are local file reads and `--version` probes.
+
+Not free: pressing **Run**. That launches your real agent app, and the
+turn costs whatever that agent's own plan/quota charges. No free API or
+local model removes that cost — the coding work *is* model inference.
+What you *can* do: point a `command`-kind agent at a local model for
+zero-cost turns, e.g. an Ollama entry in `relay.toml`:
+
+```toml
+[[agents]]
+name = "local"
+kind = "command"
+command = "ollama"
+args = ["run", "qwen2.5-coder", "{prompt}"]
+enabled = false
+```
+
+It runs entirely on your machine, but be honest about the trade: it has
+no tool loop, so it emits text rather than doing agentic file work.
+Keep it disabled unless you want cheap draft turns.
 
 ## Tests
 

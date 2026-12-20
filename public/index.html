@@ -49,17 +49,30 @@
       <label class="field-label" for="verify-input">Verify command <span class="dim">(plain command, runs after a leg claims done)</span></label>
       <input id="verify-input" type="text" class="mono" placeholder="npm test">
       <button id="btn-save-goal" class="btn btn-ghost">Save goal + verify</button>
+      <div class="divider" aria-hidden="true"></div>
+      <div class="panel-head inner"><span class="corner">+</span> project tools <span class="corner">+</span></div>
+      <p class="panel-note">No typing needed. These read your project and check your computer — all free, zero tokens.</p>
+      <div class="row">
+        <button id="btn-autofill" class="btn btn-ghost" title="Detect goal and verify command from your project files">Auto-fill goal + verify</button>
+        <button id="btn-doctor" class="btn btn-ghost" title="Check which agent apps are installed">Check what's installed</button>
+      </div>
+      <div class="row">
+        <button id="btn-export" class="btn btn-ghost" title="Download this project's relay state to move it elsewhere">Export state</button>
+        <button id="btn-import" class="btn btn-ghost" title="Load relay state from a bundle file">Import state</button>
+        <input id="import-file" type="file" accept=".json,application/json" class="hidden" aria-label="Choose a redux bundle file">
+      </div>
+      <p id="doctor-note" class="panel-note"></p>
     </section>
 
     <section class="panel col-main">
-      <div class="panel-head"><span class="corner">+</span> live leg <span class="corner">+</span></div>
+      <div class="panel-head"><span class="corner">+</span> run agents <span class="corner">+</span></div>
       <div class="run-controls">
         <button id="btn-run" class="btn btn-primary">▶ Run Redux</button>
-        <select id="leg-select" aria-label="Run single leg"></select>
-        <button id="btn-run-leg" class="btn">Run one leg</button>
+        <select id="leg-select" aria-label="Run a single agent turn"></select>
+        <button id="btn-run-leg" class="btn">Run one turn</button>
         <button id="btn-stop" class="btn btn-danger" disabled>Stop</button>
       </div>
-      <p class="panel-note">Pressing Run is the <strong>only</strong> action here that spends model tokens — it launches a real agent CLI. Everything else on this page is local and free.</p>
+      <p class="panel-note">One <strong>turn</strong> = one agent works once, then hands over. Pressing Run is the <strong>only</strong> action here that spends model tokens — it launches a real agent app. Everything else on this page is local and free.</p>
       <pre id="console" class="console" aria-live="polite"><span class="dim">┌─ waiting for a run · output streams here ─────────────</span>
 </pre>
       <div class="run-summary-wrap">
@@ -90,11 +103,11 @@
       <div class="divider" aria-hidden="true"></div>
       <div class="panel-head inner"><span class="corner">+</span> how to use redux <span class="corner">+</span></div>
       <ol class="guide">
-        <li><strong>Initialize.</strong> Point Redux at a git repo (button above, or <code>redux init</code> in a terminal). Write the goal into <code>HANDOFF.md</code>.</li>
-        <li><strong>Order your agents.</strong> Claude, Codex, Muse — any subset, any order. Enable only CLIs you have installed and signed in.</li>
-        <li><strong>Set a verify command.</strong> e.g. <code>npm test</code>. A leg only counts as done when the handoff says <code>STATUS: done</code> <em>and</em> verify passes.</li>
-        <li><strong>Run one leg first.</strong> Smoke-test a single agent before a full relay. Watch the console; stop anytime.</li>
-        <li><strong>Run Redux.</strong> Each agent works, commits, updates the handoff, then passes the baton. Rate-limited agents are skipped; when all are out, Redux waits for the earliest reset.</li>
+        <li><strong>Initialize.</strong> Point Redux at a git repo (button above, or <code>redux init</code> in a terminal). Goal and verify command are filled in automatically — no typing.</li>
+        <li><strong>Check what's installed.</strong> Agent rows show a green dot when the app is ready, a red cross when it is missing. Enable only agents you have installed and signed in.</li>
+        <li><strong>Run one turn first.</strong> Smoke-test a single agent before a full relay. Watch the console; stop anytime.</li>
+        <li><strong>Run Redux.</strong> Each agent works, commits, updates the handoff, then passes the baton. Tired agents are skipped; when all are out, Redux waits for the earliest reset.</li>
+        <li><strong>Move projects.</strong> Export state downloads one file with the goal, handoff, and history. Import it on another project to continue there.</li>
       </ol>
       <div class="token-box mono">
         tokens spent by this dashboard: <strong>0</strong><br>

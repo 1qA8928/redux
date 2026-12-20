@@ -41,8 +41,14 @@ function runOnce(command, args, { cwd, input = null, useShell = false }) {
 
 export async function runTee(command, args, opts = {}) {
   const first = await runOnce(command, args, opts);
-  if (first.spawnError && isWin) return runOnce(command, args, { ...opts, useShell: true });
-  return first;
+  if (!first.spawnError || !isWin) return first;
+  const second = await runOnce(command, args, { ...opts, useShell: true });
+  // A missing binary surfaces as ENOENT shell-free but as cmd.exe's
+  // "not recognized" exit-1 through a shell — map that back to missing
+  // so the relay reports missing-binary instead of a cryptic error.
+  if (second.spawnError) return first;
+  if (second.code !== 0 && /not recognized|not found|commandnotfound/i.test(second.output)) return first;
+  return second;
 }
 
 // Split a plain command line into argv tokens (double quotes group spaces).

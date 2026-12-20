@@ -8,7 +8,12 @@ const els = {
   handoffEditor: $("handoff-editor"), commits: $("commit-list"),
   legSelect: $("leg-select"), btnRun: $("btn-run"), btnRunLeg: $("btn-run-leg"),
   btnStop: $("btn-stop"),
+  btnAutofill: $("btn-autofill"), btnDoctor: $("btn-doctor"),
+  btnExport: $("btn-export"), btnImport: $("btn-import"),
+  importFile: $("import-file"), doctorNote: $("doctor-note"),
 };
+
+let lastDoctor = null;
 
 let lastStatus = null;
 let editorDirty = false;
@@ -24,6 +29,15 @@ function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+function doctorDot(name) {
+  if (!lastDoctor) return "";
+  const d = lastDoctor.find((x) => x.name === name);
+  if (!d || d.enabled === false) return "";
+  const ok = d.found;
+  const tip = ok ? `installed (${d.version})` : `not installed (${d.error || d.command + " missing"})`;
+  return `<span class="${ok ? "dot-ok" : "dot-miss"}" title="${esc(tip)}">${ok ? "●" : "✗"}</span>`;
+}
+
 function renderAgents(status) {
   els.agentList.innerHTML = "";
   els.legSelect.innerHTML = "";
@@ -32,6 +46,7 @@ function renderAgents(status) {
     li.className = "agent-item" + (a.enabled ? "" : " off");
     li.innerHTML = `
       <span class="agent-rank">${String(i + 1).padStart(2, "0")}</span>
+      ${doctorDot(a.name)}
       <span><span class="agent-name">${esc(a.name)}</span><br><span class="agent-kind">${esc(a.kind)} · ${esc(a.command)}</span></span>
       <span class="agent-actions">
         <button class="icon-btn" data-act="up" data-name="${esc(a.name)}" title="Move up" aria-label="Move ${esc(a.name)} up">↑</button>
@@ -145,9 +160,60 @@ els.btnRun.addEventListener("click", async () => {
 els.btnRunLeg.addEventListener("click", async () => {
   const agent = els.legSelect.value;
   if (!agent) return;
-  appendConsole(`[ui] starting one leg: ${agent} — this spends that agent's tokens\n`);
+  appendConsole(`[ui] starting one turn: ${agent} — this spends that agent's tokens\n`);
   await api("/api/run", { method: "POST", body: JSON.stringify({ agent }) });
   await refresh();
+});
+
+els.btnAutofill.addEventListener("click", async () => {
+  try {
+    const det = await api("/api/detect");
+    if (!det.goal && !det.verify_command) { appendConsole("[ui] nothing auto-detectable here — type the goal yourself\n"); return; }
+    await api("/api/goal", { method: "POST", body: JSON.stringify({ goal: det.goal || els.goal.value, verifyCommand: det.verify_command || els.verify.value }) });
+    appendConsole(`[ui] auto-filled from your project files: goal + verify (${det.details.join("; ")})\n`);
+    await refresh();
+  } catch (err) { appendConsole(`[ui] ${err.message}\n`); }
+});
+
+els.btnDoctor.addEventListener("click", async () => {
+  try {
+    const { agents } = await api("/api/doctor");
+    lastDoctor = agents;
+    if (lastStatus) renderAgents(lastStatus);
+    const missing = agents.filter((a) => a.enabled !== false && !a.found);
+    els.doctorNote.textContent = missing.length
+      ? `Missing: ${missing.map((a) => a.name).join(", ")} — install + sign in, or disable that row.`
+      : "All enabled agents are installed. Green means ready.";
+    appendConsole(`[ui] install check done — ${agents.filter((a) => a.found).length}/${agents.filter((a) => a.enabled !== false).length} enabled agents ready (zero tokens used)\n`);
+  } catch (err) { appendConsole(`[ui] ${err.message}\n`); }
+});
+
+els.btnExport.addEventListener("click", async () => {
+  try {
+    const bundle = await api("/api/export");
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "redux-bundle.json";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    appendConsole("[ui] relay state exported — import this file on the other project (zero tokens used)\n");
+  } catch (err) { appendConsole(`[ui] ${err.message}\n`); }
+});
+
+els.btnImport.addEventListener("click", () => els.importFile.click());
+els.importFile.addEventListener("change", async () => {
+  const file = els.importFile.files[0];
+  if (!file) return;
+  try {
+    const bundle = JSON.parse(await file.text());
+    const { actions } = await api("/api/import", { method: "POST", body: JSON.stringify({ bundle }) });
+    appendConsole(`[ui] imported: ${actions.join("; ")}\n`);
+    editorDirty = false;
+    await refresh();
+  } catch (err) { appendConsole(`[ui] import failed: ${err.message}\n`); }
+  els.importFile.value = "";
 });
 
 els.btnStop.addEventListener("click", async () => {

@@ -4,10 +4,16 @@ import { defaultConfig, toToml } from "./config.js";
 import { HANDOFF_TEMPLATE } from "./brief.js";
 
 // Shared by CLI (`relay init`) and the web UI "Initialize" button.
-export function initRepo(repo, { goal = "" } = {}) {
+// verifyCommand comes from zero-token auto-detection (detect.js) — no typing.
+export function initRepo(repo, { goal = "", verifyCommand = "" } = {}) {
   const actions = [];
   const cfgPath = join(repo, "relay.toml");
-  if (!existsSync(cfgPath)) { writeFileSync(cfgPath, toToml(defaultConfig(goal))); actions.push("wrote relay.toml"); }
+  if (!existsSync(cfgPath)) {
+    const cfg = defaultConfig(goal);
+    if (verifyCommand) cfg.verify_command = verifyCommand;
+    writeFileSync(cfgPath, toToml(cfg));
+    actions.push("wrote relay.toml");
+  }
 
   const handoff = join(repo, "HANDOFF.md");
   if (!existsSync(handoff)) { writeFileSync(handoff, HANDOFF_TEMPLATE.replace("{goal}", goal || "(set the goal)")); actions.push("wrote HANDOFF.md"); }

@@ -11,6 +11,9 @@ import { isRepo, currentBranch, headSha, recentLog, git } from "./git.js";
 import { readHandoff, handoffStatus, nextStepLine, buildBrief, writeHandoff } from "./brief.js";
 import { initRepo } from "./init.js";
 import { runRelay, stopCurrentRun, resetStop } from "./runner.js";
+import { detectProject } from "./detect.js";
+import { exportBundle, importBundle, BUNDLE_KIND, BUNDLE_VERSION } from "./migrate.js";
+import { doctorAgents } from "./doctor.js";
 
 const root = resolve(join(dirname(fileURLToPath(import.meta.url)), ".."));
 const publicDir = join(root, "public");
@@ -125,6 +128,16 @@ const server = createServer(async (req, res) => {
       const brief = await buildBrief(REPO, { goal: config.goal, agentName: "(next)" });
       return json(res, 200, { brief, chars: brief.length, estTokens: Math.round(brief.length / 4) });
     }
+    if (req.method === "GET" && path === "/api/detect") {
+      return json(res, 200, detectProject(REPO));
+    }
+    if (req.method === "GET" && path === "/api/doctor") {
+      const { config } = loadConfig(REPO);
+      return json(res, 200, { agents: await doctorAgents(config.agents) });
+    }
+    if (req.method === "GET" && path === "/api/export") {
+      return json(res, 200, await exportBundle(REPO));
+    }
     if (req.method === "GET" && path === "/api/events") {
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
       for (const line of logBuffer) res.write(`data: ${JSON.stringify({ line })}\n\n`);
@@ -140,7 +153,19 @@ const server = createServer(async (req, res) => {
 
       if (path === "/api/init-repo") {
         if (!(await isRepo(REPO))) await git(REPO, ["init", "-q"]);
-        const actions = initRepo(REPO, { goal: data.goal || "Demo goal: describe what the agents should build" });
+        // Zero typing needed: goal + verify auto-detected from the repo.
+        const det = detectProject(REPO);
+        const actions = initRepo(REPO, {
+          goal: data.goal || det.goal || "Demo goal: describe what the agents should build",
+          verifyCommand: det.verify_command,
+        });
+        return json(res, 200, { actions, detected: det, status: await statusPayload() });
+      }
+      if (path === "/api/import") {
+        const bundle = data.bundle;
+        if (!bundle || bundle.kind !== BUNDLE_KIND) return json(res, 400, { error: "not a redux bundle (missing kind)" });
+        if (bundle.version !== BUNDLE_VERSION) return json(res, 400, { error: `unsupported bundle version ${bundle.version}` });
+        const actions = importBundle(REPO, bundle);
         return json(res, 200, { actions, status: await statusPayload() });
       }
       if (path === "/api/run") {

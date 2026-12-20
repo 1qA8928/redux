@@ -2,6 +2,7 @@
   "name": "redux",
   "version": "0.1.0",
   "description": "Redux: sequential coding-agent relay — Claude Code -> Codex -> Muse -> next, handing off via git + HANDOFF.md",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "redux": "./src/cli.js"
@@ -13,6 +14,7 @@
     "test": "node --test",
     "start": "node src/server.js",
     "ui": "node src/server.js",
+    "desktop": "node src/desktop.js",
     "cli": "node src/cli.js",
     "stress": "node scripts/stress.js"
   }
