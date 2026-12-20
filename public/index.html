@@ -13,12 +13,17 @@
     <div class="brand-sub">coding agents, one baton, no dead ends</div>
   </div>
   <div class="topbar-right">
+    <nav class="tabs" aria-label="Views">
+      <button id="btn-view-dash" class="tab-btn active" aria-current="page">Dashboard</button>
+      <button id="btn-view-settings" class="tab-btn">Settings</button>
+    </nav>
     <span id="run-pill" class="pill pill-idle">idle</span>
     <span class="pill pill-token" title="The dashboard itself never calls a model">ui tokens: 0</span>
   </div>
 </header>
 
 <main class="shell">
+<div id="view-dashboard">
   <section class="hero">
     <h1>When one agent runs out,<br>the next one picks up the baton.</h1>
     <p class="lede">Redux runs your coding agents one at a time. Each hands over through git commits and <code>HANDOFF.md</code> — so the next agent continues from exactly where the last stopped, instead of starting cold.</p>
@@ -38,32 +43,7 @@
     </div>
   </section>
 
-  <div class="grid">
-    <section class="panel col-agents">
-      <div class="panel-head"><span class="corner">+</span> agent order <span class="corner">+</span></div>
-      <p class="panel-note">Priority top → bottom. Last enabled agent is the last resort before relay waits for a quota reset.</p>
-      <ol id="agent-list" class="agent-list"></ol>
-      <div class="divider" aria-hidden="true"></div>
-      <label class="field-label" for="goal-input">Goal</label>
-      <textarea id="goal-input" rows="2" spellcheck="false"></textarea>
-      <label class="field-label" for="verify-input">Verify command <span class="dim">(plain command, runs after a leg claims done)</span></label>
-      <input id="verify-input" type="text" class="mono" placeholder="npm test">
-      <button id="btn-save-goal" class="btn btn-ghost">Save goal + verify</button>
-      <div class="divider" aria-hidden="true"></div>
-      <div class="panel-head inner"><span class="corner">+</span> project tools <span class="corner">+</span></div>
-      <p class="panel-note">No typing needed. These read your project and check your computer — all free, zero tokens.</p>
-      <div class="row">
-        <button id="btn-autofill" class="btn btn-ghost" title="Detect goal and verify command from your project files">Auto-fill goal + verify</button>
-        <button id="btn-doctor" class="btn btn-ghost" title="Check which agent apps are installed">Check what's installed</button>
-      </div>
-      <div class="row">
-        <button id="btn-export" class="btn btn-ghost" title="Download this project's relay state to move it elsewhere">Export state</button>
-        <button id="btn-import" class="btn btn-ghost" title="Load relay state from a bundle file">Import state</button>
-        <input id="import-file" type="file" accept=".json,application/json" class="hidden" aria-label="Choose a redux bundle file">
-      </div>
-      <p id="doctor-note" class="panel-note"></p>
-    </section>
-
+  <div class="grid grid-single">
     <section class="panel col-main">
       <div class="panel-head"><span class="corner">+</span> run agents <span class="corner">+</span></div>
       <div class="run-controls">
@@ -100,21 +80,7 @@
     <section class="panel">
       <div class="panel-head"><span class="corner">+</span> recent commits <span class="corner">+</span></div>
       <ol id="commit-list" class="commit-list mono"></ol>
-      <div class="divider" aria-hidden="true"></div>
-      <div class="panel-head inner"><span class="corner">+</span> how to use redux <span class="corner">+</span></div>
-      <ol class="guide">
-        <li><strong>Initialize.</strong> Point Redux at a git repo (button above, or <code>redux init</code> in a terminal). Goal and verify command are filled in automatically — no typing.</li>
-        <li><strong>Check what's installed.</strong> Agent rows show a green dot when the app is ready, a red cross when it is missing. Enable only agents you have installed and signed in.</li>
-        <li><strong>Run one turn first.</strong> Smoke-test a single agent before a full relay. Watch the console; stop anytime.</li>
-        <li><strong>Run Redux.</strong> Each agent works, commits, updates the handoff, then passes the baton. Tired agents are skipped; when all are out, Redux waits for the earliest reset.</li>
-        <li><strong>Move projects.</strong> Export state downloads one file with the goal, handoff, and history. Import it on another project to continue there.</li>
-        <li><strong>Track activity.</strong> The panel below logs every run and turn (free, auto-refreshing). Summarize needs a free <code>GEMINI_API_KEY</code> — see README.</li>
-      </ol>
-      <div class="token-box mono">
-        tokens spent by this dashboard: <strong>0</strong><br>
-        tokens spent per agent leg: whatever that CLI uses<br>
-        <span class="dim">next-agent brief ≈ 500–1,000 tokens typical (estimate above)</span>
-      </div>
+      <p class="panel-note">Agent order, goal, and relay knobs moved to <button id="btn-open-settings-2" class="link-btn">Settings</button>.</p>
     </section>
   </div>
 
@@ -125,11 +91,113 @@
       <button id="btn-summarize" class="btn btn-ghost" title="Summarize recent activity with Gemini (needs a free GEMINI_API_KEY)">Summarize</button>
       <span id="activity-note" class="dim small"></span>
     </div>
-    <p id="summary-hint" class="panel-note">Summaries need a free <code>GEMINI_API_KEY</code> (see README). Without it, Summarize just shows a hint — no network call is made.</p>
+    <p id="summary-hint" class="panel-note">Summaries need a free key — <button id="btn-open-settings" class="link-btn">open Settings</button> to add it. Without a key, Summarize makes no network call.</p>
     <ul id="summary-list" class="guide"></ul>
     <div class="divider" aria-hidden="true"></div>
     <ol id="activity-list" class="commit-list mono"></ol>
   </section>
+</div>
+
+<div id="view-settings" class="hidden">
+  <section class="hero">
+    <h1>Settings.</h1>
+    <p class="lede">Keys, summaries, relay knobs, agents. Everything here stays on this machine — secrets live in the git-ignored <code>.relay/</code> folder and are never exported or committed.</p>
+  </section>
+
+  <div class="grid grid-2">
+    <section class="panel">
+      <div class="panel-head"><span class="corner">+</span> gemini api key <span class="corner">+</span></div>
+      <p class="panel-note">Free key from <span class="mono">aistudio.google.com</span>. Stored only in this project's <code>.relay/settings.json</code> (or set <code>GEMINI_API_KEY</code> in your terminal instead).</p>
+      <p id="key-status" class="panel-note mono">key: …</p>
+      <label class="field-label" for="key-input">API key</label>
+      <div class="row key-row">
+        <input id="key-input" type="password" class="mono" placeholder="AIza…" autocomplete="off" spellcheck="false">
+        <button id="btn-key-show" class="btn btn-ghost" title="Show / hide">Show</button>
+      </div>
+      <div class="row">
+        <button id="btn-key-reveal" class="btn btn-ghost" title="Load the stored key into the field">Reveal</button>
+        <button id="btn-key-save" class="btn btn-primary">Save key</button>
+        <button id="btn-key-clear" class="btn btn-danger" title="Delete the stored key">Clear</button>
+        <span id="key-note" class="dim small"></span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><span class="corner">+</span> summaries <span class="corner">+</span></div>
+      <label class="field-label" for="model-input">Model <span class="dim">(free tier; override with <code>GEMINI_MODEL</code>)</span></label>
+      <input id="model-input" type="text" class="mono" placeholder="gemini-2.0-flash">
+      <label class="field-label" for="maxevents-input">Events per summary <span class="dim">(1–200)</span></label>
+      <input id="maxevents-input" type="number" class="mono" min="1" max="200" step="1">
+      <div class="row">
+        <button id="btn-save-summaries" class="btn btn-ghost">Save summaries</button>
+        <span id="summaries-note" class="dim small"></span>
+      </div>
+    </section>
+  </div>
+
+  <div class="grid grid-2">
+    <section class="panel">
+      <div class="panel-head"><span class="corner">+</span> relay <span class="corner">+</span></div>
+      <label class="field-label" for="goal-input">Goal</label>
+      <textarea id="goal-input" rows="2" spellcheck="false"></textarea>
+      <label class="field-label" for="verify-input">Verify command <span class="dim">(plain command, runs after a leg claims done)</span></label>
+      <input id="verify-input" type="text" class="mono" placeholder="npm test">
+      <div class="row">
+        <div class="num-field">
+          <label class="field-label" for="maxrounds-input">Max rounds <span class="dim">(1–10)</span></label>
+          <input id="maxrounds-input" type="number" class="mono" min="1" max="10" step="1">
+        </div>
+        <div class="num-field">
+          <label class="field-label" for="poll-input">Poll interval, secs <span class="dim">(≥ 30)</span></label>
+          <input id="poll-input" type="number" class="mono" min="30" step="30">
+        </div>
+      </div>
+      <div class="row">
+        <button id="btn-save-goal" class="btn btn-ghost">Save goal + verify</button>
+        <button id="btn-save-relay" class="btn btn-ghost">Save relay knobs</button>
+        <span id="relay-note" class="dim small"></span>
+      </div>
+      <div class="divider" aria-hidden="true"></div>
+      <div class="panel-head inner"><span class="corner">+</span> project tools <span class="corner">+</span></div>
+      <p class="panel-note">No typing needed. These read your project and check your computer — all free, zero tokens.</p>
+      <div class="row">
+        <button id="btn-autofill" class="btn btn-ghost" title="Detect goal and verify command from your project files">Auto-fill goal + verify</button>
+        <button id="btn-doctor" class="btn btn-ghost" title="Check which agent apps are installed">Check what's installed</button>
+      </div>
+      <div class="row">
+        <button id="btn-export" class="btn btn-ghost" title="Download this project's relay state to move it elsewhere">Export state</button>
+        <button id="btn-import" class="btn btn-ghost" title="Load relay state from a bundle file">Import state</button>
+        <input id="import-file" type="file" accept=".json,application/json" class="hidden" aria-label="Choose a redux bundle file">
+      </div>
+      <p id="doctor-note" class="panel-note"></p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><span class="corner">+</span> agent order + logos <span class="corner">+</span></div>
+      <p class="panel-note">Priority top → bottom. Last enabled agent is the last resort before relay waits for a quota reset. Upload a logo per agent — it shows next to that agent in the activity feed.</p>
+      <ol id="agent-list" class="agent-list"></ol>
+    </section>
+  </div>
+
+  <div class="grid grid-single">
+    <section class="panel">
+      <div class="panel-head"><span class="corner">+</span> how to use redux <span class="corner">+</span></div>
+      <ol class="guide">
+        <li><strong>Initialize.</strong> Point Redux at a git repo (button on the dashboard, or <code>redux init</code> in a terminal). Goal and verify command are filled in automatically — no typing.</li>
+        <li><strong>Configure here.</strong> Paste your free Gemini key above, pick the model, set rounds and poll interval, order your agents, upload their logos.</li>
+        <li><strong>Run one turn first.</strong> Back on the dashboard, smoke-test a single agent before a full relay. Watch the console; stop anytime.</li>
+        <li><strong>Run Redux.</strong> Each agent works, commits, updates the handoff, then passes the baton. Tired agents are skipped; when all are out, Redux waits for the earliest reset.</li>
+        <li><strong>Move projects.</strong> Export state downloads one file with the goal, handoff, and history — keys and logos never leave this machine. Import it on another project to continue there.</li>
+        <li><strong>Track activity.</strong> The dashboard panel logs every run and turn with each agent's logo (free, auto-refreshing). Summarize turns it into bullets: what happened, which agent, when.</li>
+      </ol>
+      <div class="token-box mono">
+        tokens spent by this dashboard: <strong>0</strong><br>
+        tokens spent per agent leg: whatever that CLI uses<br>
+        <span class="dim">next-agent brief ≈ 500–1,000 tokens typical (dashboard estimate)</span>
+      </div>
+    </section>
+  </div>
+</div>
 </main>
 
 <footer class="footer mono dim">

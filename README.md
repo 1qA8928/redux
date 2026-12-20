@@ -47,7 +47,8 @@ API (local only): `/api/healthz`, `/api/status`, `/api/brief`,
 `/api/events` (SSE console), `/api/run`, `/api/stop`, `/api/init-repo`,
 `/api/agent-toggle`, `/api/agent-move`, `/api/handoff` (GET + POST),
 `/api/goal`, `/api/detect`, `/api/doctor`, `/api/export`, `/api/import`
-(POST), `/api/activity`, `/api/summarize` (POST).
+(POST), `/api/activity`, `/api/summarize` (POST), `/api/settings`
+(GET + POST), `/api/logos` (GET + POST).
 
 Stress probe (never triggers a run, so zero tokens):
 `npm run stress` against a running server.
@@ -189,19 +190,34 @@ It runs entirely on your machine, but be honest about the trade: it has
 no tool loop, so it emits text rather than doing agentic file work.
 Keep it disabled unless you want cheap draft turns.
 
+## Settings page
+
+The dashboard has two views. **Dashboard** runs and monitors; **Settings**
+holds everything configurable: the Gemini key, summary model, goal, verify
+command, max rounds, poll interval, agent order, and per-agent logos.
+`GET /api/settings` reports the current state (key masked, never full
+unless `?reveal=1`); `POST /api/settings` saves a partial patch with
+validation. Secrets live in `<repo>/.relay/settings.json` — git-ignored,
+never exported, never committed. `GEMINI_API_KEY` / `GEMINI_MODEL` env vars
+still work as a fallback when nothing is stored.
+
 ## Activity + summaries
 
 Every relay run appends events (`run-start`, `leg-start`, `leg-done`,
 `run-done`) to `<repo>/.relay/activity.jsonl` (one JSON object per line).
-`GET /api/activity` returns the last 200, newest first. The Activity panel
-in the dashboard lists them and auto-refreshes.
+`GET /api/activity` returns the last 200, newest first, plus each agent's
+uploaded logo. The Activity panel lists them with logos and auto-refreshes;
+upload a logo per agent in Settings (PNG/JPG/GIF/SVG, max 256KB, stored in
+`<repo>/.relay/logos.json`, also local-only).
 
 `POST /api/summarize {maxEvents?}` turns recent activity into short bullets
 via the free Google Gemini API. Setup:
 
 1. Get a free key at Google AI Studio (`https://aistudio.google.com/apikey`).
-2. `set GEMINI_API_KEY=...` (Windows) or `export GEMINI_API_KEY=...`.
-3. Optional: `GEMINI_MODEL` (default `gemini-2.0-flash`).
+2. Paste it on the Settings page (Reveal views it back), or
+   `set GEMINI_API_KEY=...` (Windows) / `export GEMINI_API_KEY=...`.
+3. Optional: model + events-per-summary on the Settings page
+   (`GEMINI_MODEL`, default `gemini-2.0-flash`).
 
 Without a key the endpoint returns HTTP 503 and the dashboard shows a hint —
 no network call is made. With a key, only pressing **Summarize** calls the

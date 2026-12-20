@@ -15,7 +15,8 @@ import { detectProject } from "./detect.js";
 import { exportBundle, importBundle, BUNDLE_KIND, BUNDLE_VERSION } from "./migrate.js";
 import { doctorAgents } from "./doctor.js";
 import { readEvents } from "./activity.js";
-import { summarizeWithGemini, geminiKey } from "./summarize.js";
+import { summarizeWithGemini } from "./summarize.js";
+import { saveSettings, effectiveGemini, maskKey, loadLogos, saveLogo } from "./settings.js";
 
 const root = resolve(join(dirname(fileURLToPath(import.meta.url)), ".."));
 const publicDir = join(root, "public");
@@ -142,7 +143,27 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === "GET" && path === "/api/activity") {
       const events = readEvents(REPO, { limit: 200 });
-      return json(res, 200, { events, count: events.length });
+      return json(res, 200, { events, count: events.length, logos: loadLogos(REPO) });
+    }
+    if (req.method === "GET" && path === "/api/logos") {
+      return json(res, 200, { logos: loadLogos(REPO) });
+    }
+    if (req.method === "GET" && path === "/api/settings") {
+      const { config } = loadConfig(REPO);
+      const g = effectiveGemini(REPO);
+      const out = {
+        gemini: { configured: !!g.key, source: g.source, hint: g.key ? maskKey(g.key) : "", model: g.model },
+        summarize: { maxEvents: g.maxEvents },
+        relay: {
+          goal: config.goal,
+          verifyCommand: config.verify_command || "",
+          maxRounds: config.max_rounds,
+          pollIntervalSecs: config.poll_interval_secs,
+        },
+        server: { port: PORT, host: HOST, repo: REPO },
+      };
+      if (url.searchParams.get("reveal") === "1") out.gemini.key = g.key;
+      return json(res, 200, out);
     }
     if (req.method === "GET" && path === "/api/events") {
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
@@ -181,19 +202,54 @@ const server = createServer(async (req, res) => {
       }
       if (path === "/api/stop") return json(res, 200, stopCurrentRun());
       if (path === "/api/summarize") {
+        const g = effectiveGemini(REPO);
         const maxEvents = Number.isFinite(+data.maxEvents) && +data.maxEvents > 0
           ? Math.floor(+data.maxEvents)
-          : 50;
-        if (!geminiKey()) return json(res, 503, { error: "summaries need a free GEMINI_API_KEY (see README)" });
+          : g.maxEvents;
+        if (!g.key) return json(res, 503, { error: "summaries need a free GEMINI_API_KEY (Settings page or env)" });
         try {
           // readEvents is newest-first; summarize chronologically.
           const chronological = readEvents(REPO, { limit: 200 }).slice().reverse();
-          return json(res, 200, await summarizeWithGemini(chronological, { maxEvents }));
+          return json(res, 200, await summarizeWithGemini(chronological, { maxEvents, apiKey: g.key, model: g.model }));
         } catch (e) {
           const msg = String((e && e.message) || e).slice(0, 500);
           if (e && e.code === "UPSTREAM") return json(res, 502, { error: msg });
           return json(res, 500, { error: msg });
         }
+      }
+      if (path === "/api/settings") {
+        const allowed = ["geminiKey", "geminiModel", "summarizeMaxEvents", "maxRounds", "pollIntervalSecs", "goal", "verifyCommand"];
+        const patch = {};
+        for (const k of allowed) if (data[k] !== undefined) patch[k] = data[k];
+        if (Object.keys(patch).length === 0) return json(res, 400, { error: "nothing to save" });
+        try {
+          saveSettings(REPO, patch);
+        } catch (e) { return json(res, 400, { error: e.message }); }
+        if (patch.maxRounds !== undefined || patch.pollIntervalSecs !== undefined || patch.goal !== undefined || patch.verifyCommand !== undefined) {
+          try {
+            saveConfig((c) => {
+              if (patch.maxRounds !== undefined) {
+                const n = Number(patch.maxRounds);
+                if (!Number.isInteger(n) || n < 1 || n > 10) throw new Error("maxRounds must be an integer 1–10");
+                c.max_rounds = n;
+              }
+              if (patch.pollIntervalSecs !== undefined) {
+                const n = Number(patch.pollIntervalSecs);
+                if (!Number.isInteger(n) || n < 30) throw new Error("pollIntervalSecs must be an integer >= 30");
+                c.poll_interval_secs = n;
+              }
+              if (patch.goal !== undefined) c.goal = String(patch.goal || "");
+              if (patch.verifyCommand !== undefined) c.verify_command = String(patch.verifyCommand);
+            });
+          } catch (e) { return json(res, 400, { error: e.message }); }
+        }
+        return json(res, 200, { saved: true });
+      }
+      if (path === "/api/logos") {
+        try {
+          const logos = saveLogo(REPO, data.name, data.dataUrl);
+          return json(res, 200, { saved: true, logos });
+        } catch (e) { return json(res, 400, { error: e.message }); }
       }
       if (path === "/api/agent-toggle") {
         const cfg = saveConfig((c) => { const a = c.agents.find((x) => x.name === data.name); if (a) a.enabled = !!data.enabled; });

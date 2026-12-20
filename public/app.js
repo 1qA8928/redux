@@ -1,9 +1,17 @@
 // relay dashboard client. Polling + SSE are local-only: zero model tokens.
+import { badgeHtml } from "./logos.js";
 const $ = (id) => document.getElementById(id);
 const els = {
+  viewDash: $("view-dashboard"), viewSettings: $("view-settings"),
+  tabDash: $("btn-view-dash"), tabSettings: $("btn-view-settings"),
   pill: $("run-pill"), repoPath: $("repo-path"), branchHead: $("branch-head"),
   setup: $("setup-card"), agentList: $("agent-list"), goal: $("goal-input"),
-  verify: $("verify-input"), console: $("console"), summary: $("run-summary"),
+  verify: $("verify-input"), maxRounds: $("maxrounds-input"), poll: $("poll-input"),
+  relayNote: $("relay-note"),
+  keyStatus: $("key-status"), keyInput: $("key-input"), keyNote: $("key-note"),
+  modelInput: $("model-input"), maxEventsInput: $("maxevents-input"),
+  summariesNote: $("summaries-note"),
+  console: $("console"), summary: $("run-summary"),
   handoffStatus: $("handoff-status"), briefSize: $("brief-size"),
   handoffEditor: $("handoff-editor"), commits: $("commit-list"),
   legSelect: $("leg-select"), btnRun: $("btn-run"), btnRunLeg: $("btn-run-leg"),
@@ -20,6 +28,21 @@ let lastDoctor = null;
 
 let lastStatus = null;
 let editorDirty = false;
+let agentLogos = {};
+let currentView = "dash";
+
+function showView(which) {
+  currentView = which;
+  const dash = which !== "settings";
+  els.viewDash.classList.toggle("hidden", !dash);
+  els.viewSettings.classList.toggle("hidden", dash);
+  els.tabDash.classList.toggle("active", dash);
+  els.tabSettings.classList.toggle("active", !dash);
+  els.tabDash.removeAttribute("aria-current");
+  els.tabSettings.removeAttribute("aria-current");
+  (dash ? els.tabDash : els.tabSettings).setAttribute("aria-current", "page");
+  if (!dash) loadSettings();
+}
 
 async function api(path, opts = {}) {
   const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
@@ -50,8 +73,9 @@ function renderAgents(status) {
     li.innerHTML = `
       <span class="agent-rank">${String(i + 1).padStart(2, "0")}</span>
       ${doctorDot(a.name)}
-      <span><span class="agent-name">${esc(a.name)}</span><br><span class="agent-kind">${esc(a.kind)} · ${esc(a.command)}</span></span>
+      <span>${badgeHtml(a.name, agentLogos)}<br><span class="agent-kind">${esc(a.kind)} · ${esc(a.command)}</span></span>
       <span class="agent-actions">
+        <label class="icon-btn logo-upload" title="Upload logo for this agent (PNG/JPG/GIF/SVG, max 256KB)">img<input type="file" class="hidden logo-file" data-name="${esc(a.name)}" accept="image/png,image/jpeg,image/gif,image/svg+xml"></label>
         <button class="icon-btn" data-act="up" data-name="${esc(a.name)}" title="Move up" aria-label="Move ${esc(a.name)} up">↑</button>
         <button class="icon-btn" data-act="down" data-name="${esc(a.name)}" title="Move down" aria-label="Move ${esc(a.name)} down">↓</button>
         <button class="icon-btn" data-act="toggle" data-name="${esc(a.name)}" title="${a.enabled ? "Disable" : "Enable"}" aria-label="Toggle ${esc(a.name)}">${a.enabled ? "–" : "+"}</button>
@@ -73,6 +97,7 @@ function renderStatus(status) {
 
   if (status.goal && document.activeElement !== els.goal) els.goal.value = status.goal;
   if (status.verifyCommand !== undefined && document.activeElement !== els.verify) els.verify.value = status.verifyCommand || "";
+  if (status.maxRounds !== undefined && document.activeElement !== els.maxRounds) els.maxRounds.value = status.maxRounds;
 
   if (status.running) { els.pill.className = "pill pill-running"; els.pill.textContent = "running"; }
   else if (status.lastRun) { els.pill.className = "pill pill-done"; els.pill.textContent = status.lastRun.done ? "done" : "idle"; }
@@ -123,14 +148,33 @@ function describeEvent(e) {
 
 async function refreshActivity() {
   try {
-    const { events, count } = await api("/api/activity");
+    const { events, count, logos } = await api("/api/activity");
+    if (logos && JSON.stringify(logos) !== JSON.stringify(agentLogos)) {
+      agentLogos = logos;
+      if (lastStatus) renderAgents(lastStatus);
+    }
     els.activityNote.textContent = count
       ? `${count} event${count === 1 ? "" : "s"} (newest first, local + free)`
       : "";
     els.activityList.innerHTML = events.length
-      ? events.map((e) => `<li><span class="sha">${esc(fmtTime(e.t))}</span> ${esc(e.agent || "?")} · ${esc(describeEvent(e))}</li>`).join("")
+      ? events.map((e) => `<li><span class="sha">${esc(fmtTime(e.t))}</span> ${badgeHtml(e.agent || "?", agentLogos)} · ${esc(describeEvent(e))}</li>`).join("")
       : `<li class="dim">no activity yet \u2014 press Run</li>`;
   } catch { /* panel keeps its last state when the server is unreachable */ }
+}
+
+async function loadSettings() {
+  try {
+    const s = await api("/api/settings");
+    els.keyStatus.textContent = s.gemini.configured
+      ? `key: ${s.gemini.hint} (from ${s.gemini.source})`
+      : "key: not set";
+    if (document.activeElement !== els.modelInput) els.modelInput.value = s.gemini.model || "";
+    if (document.activeElement !== els.maxEventsInput) els.maxEventsInput.value = s.summarize.maxEvents;
+    if (document.activeElement !== els.maxRounds) els.maxRounds.value = s.relay.maxRounds;
+    if (document.activeElement !== els.poll) els.poll.value = s.relay.pollIntervalSecs;
+  } catch (e) {
+    els.keyStatus.textContent = `settings error: ${e.message}`;
+  }
 }
 
 async function refresh() {
@@ -139,6 +183,7 @@ async function refresh() {
     renderStatus(status);
     await refreshBriefSize();
     await refreshActivity();
+    if (currentView === "settings") await loadSettings();
   } catch (e) {
     els.repoPath.textContent = `server error: ${e.message}`;
   }
@@ -271,6 +316,83 @@ $("btn-save-goal").addEventListener("click", async () => {
   await api("/api/goal", { method: "POST", body: JSON.stringify({ goal: els.goal.value, verifyCommand: els.verify.value }) });
   appendConsole("[ui] goal + verify command saved\n");
   await refresh();
+});
+
+els.tabDash.addEventListener("click", () => showView("dash"));
+els.tabSettings.addEventListener("click", () => showView("settings"));
+$("btn-open-settings").addEventListener("click", () => showView("settings"));
+$("btn-open-settings-2").addEventListener("click", () => showView("settings"));
+
+$("btn-save-relay").addEventListener("click", async () => {
+  try {
+    await api("/api/settings", { method: "POST", body: JSON.stringify({ maxRounds: +els.maxRounds.value, pollIntervalSecs: +els.poll.value }) });
+    els.relayNote.textContent = "saved";
+    appendConsole("[ui] relay knobs saved\n");
+    await refresh();
+  } catch (err) { els.relayNote.textContent = err.message; }
+});
+
+$("btn-key-show").addEventListener("click", () => {
+  const show = els.keyInput.type === "password";
+  els.keyInput.type = show ? "text" : "password";
+  $("btn-key-show").textContent = show ? "Hide" : "Show";
+});
+
+$("btn-key-reveal").addEventListener("click", async () => {
+  try {
+    const s = await api("/api/settings?reveal=1");
+    els.keyInput.value = s.gemini.key || "";
+    els.keyNote.textContent = s.gemini.configured ? `loaded from ${s.gemini.source}` : "no key stored";
+  } catch (err) { els.keyNote.textContent = err.message; }
+});
+
+$("btn-key-save").addEventListener("click", async () => {
+  try {
+    await api("/api/settings", { method: "POST", body: JSON.stringify({ geminiKey: els.keyInput.value }) });
+    els.keyInput.value = "";
+    els.keyNote.textContent = "saved";
+    appendConsole("[ui] gemini key saved locally (never leaves this machine)\n");
+    await loadSettings();
+  } catch (err) { els.keyNote.textContent = err.message; }
+});
+
+$("btn-key-clear").addEventListener("click", async () => {
+  try {
+    await api("/api/settings", { method: "POST", body: JSON.stringify({ geminiKey: "" }) });
+    els.keyInput.value = "";
+    els.keyNote.textContent = "cleared";
+    await loadSettings();
+  } catch (err) { els.keyNote.textContent = err.message; }
+});
+
+$("btn-save-summaries").addEventListener("click", async () => {
+  try {
+    await api("/api/settings", { method: "POST", body: JSON.stringify({ geminiModel: els.modelInput.value, summarizeMaxEvents: +els.maxEventsInput.value }) });
+    els.summariesNote.textContent = "saved";
+    await loadSettings();
+  } catch (err) { els.summariesNote.textContent = err.message; }
+});
+
+// Logo uploads (one file input per agent row, wired by delegation).
+els.agentList.addEventListener("change", async (e) => {
+  const input = e.target.closest("input.logo-file");
+  if (!input || !input.files.length) return;
+  const name = input.dataset.name;
+  const file = input.files[0];
+  try {
+    if (file.size > 256 * 1024) throw new Error("logo is too large (max 256KB)");
+    const dataUrl = await new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.onerror = () => reject(new Error("could not read file"));
+      r.readAsDataURL(file);
+    });
+    const { logos } = await api("/api/logos", { method: "POST", body: JSON.stringify({ name, dataUrl }) });
+    agentLogos = logos;
+    appendConsole(`[ui] logo saved for ${name}\n`);
+    await refresh();
+  } catch (err) { appendConsole(`[ui] logo upload failed: ${err.message}\n`); }
+  input.value = "";
 });
 
 els.handoffEditor.addEventListener("input", () => { editorDirty = true; $("save-note").textContent = "unsaved changes"; });
