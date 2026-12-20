@@ -14,6 +14,8 @@ import { runRelay, stopCurrentRun, resetStop } from "./runner.js";
 import { detectProject } from "./detect.js";
 import { exportBundle, importBundle, BUNDLE_KIND, BUNDLE_VERSION } from "./migrate.js";
 import { doctorAgents } from "./doctor.js";
+import { readEvents } from "./activity.js";
+import { summarizeWithGemini, geminiKey } from "./summarize.js";
 
 const root = resolve(join(dirname(fileURLToPath(import.meta.url)), ".."));
 const publicDir = join(root, "public");
@@ -138,6 +140,10 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && path === "/api/export") {
       return json(res, 200, await exportBundle(REPO));
     }
+    if (req.method === "GET" && path === "/api/activity") {
+      const events = readEvents(REPO, { limit: 200 });
+      return json(res, 200, { events, count: events.length });
+    }
     if (req.method === "GET" && path === "/api/events") {
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
       for (const line of logBuffer) res.write(`data: ${JSON.stringify({ line })}\n\n`);
@@ -174,6 +180,21 @@ const server = createServer(async (req, res) => {
         return json(res, 202, { started: true });
       }
       if (path === "/api/stop") return json(res, 200, stopCurrentRun());
+      if (path === "/api/summarize") {
+        const maxEvents = Number.isFinite(+data.maxEvents) && +data.maxEvents > 0
+          ? Math.floor(+data.maxEvents)
+          : 50;
+        if (!geminiKey()) return json(res, 503, { error: "summaries need a free GEMINI_API_KEY (see README)" });
+        try {
+          // readEvents is newest-first; summarize chronologically.
+          const chronological = readEvents(REPO, { limit: 200 }).slice().reverse();
+          return json(res, 200, await summarizeWithGemini(chronological, { maxEvents }));
+        } catch (e) {
+          const msg = String((e && e.message) || e).slice(0, 500);
+          if (e && e.code === "UPSTREAM") return json(res, 502, { error: msg });
+          return json(res, 500, { error: msg });
+        }
+      }
       if (path === "/api/agent-toggle") {
         const cfg = saveConfig((c) => { const a = c.agents.find((x) => x.name === data.name); if (a) a.enabled = !!data.enabled; });
         return json(res, 200, { agents: cfg.agents });

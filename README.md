@@ -24,7 +24,9 @@ node src/server.js --repo=~/my-project   # UI against a specific project
 
 ## Desktop app
 
-Double-click `Redux.bat` (or run `npm run desktop`). It starts the same
+Double-click `Redux.vbs` for a windowless launch (no console, no URL
+typing — it feels like a real app), or `Redux.bat` if you want to see the
+server log, or run `npm run desktop`. It starts the same
 local dashboard and opens it in its own Edge/Chrome app window — no terminal
 typing, no browser tabs. Closing the window stops the server. Flags match the
 server (`--repo`, `--port`, `--host`), plus `--browser=edge|chrome|auto` and
@@ -45,7 +47,7 @@ API (local only): `/api/healthz`, `/api/status`, `/api/brief`,
 `/api/events` (SSE console), `/api/run`, `/api/stop`, `/api/init-repo`,
 `/api/agent-toggle`, `/api/agent-move`, `/api/handoff` (GET + POST),
 `/api/goal`, `/api/detect`, `/api/doctor`, `/api/export`, `/api/import`
-(POST).
+(POST), `/api/activity`, `/api/summarize` (POST).
 
 Stress probe (never triggers a run, so zero tokens):
 `npm run stress` against a running server.
@@ -186,6 +188,29 @@ enabled = false
 It runs entirely on your machine, but be honest about the trade: it has
 no tool loop, so it emits text rather than doing agentic file work.
 Keep it disabled unless you want cheap draft turns.
+
+## Activity + summaries
+
+Every relay run appends events (`run-start`, `leg-start`, `leg-done`,
+`run-done`) to `<repo>/.relay/activity.jsonl` (one JSON object per line).
+`GET /api/activity` returns the last 200, newest first. The Activity panel
+in the dashboard lists them and auto-refreshes.
+
+`POST /api/summarize {maxEvents?}` turns recent activity into short bullets
+via the free Google Gemini API. Setup:
+
+1. Get a free key at Google AI Studio (`https://aistudio.google.com/apikey`).
+2. `set GEMINI_API_KEY=...` (Windows) or `export GEMINI_API_KEY=...`.
+3. Optional: `GEMINI_MODEL` (default `gemini-2.0-flash`).
+
+Without a key the endpoint returns HTTP 503 and the dashboard shows a hint —
+no network call is made. With a key, only pressing **Summarize** calls the
+API.
+
+What costs money: nothing in redux itself. Run legs cost whatever your agent
+CLIs charge, and Summarize counts against *your own* Gemini free-quota use.
+Everything else (dashboard, activity log, detect, doctor, brief previews) is
+free and offline.
 
 ## Tests
 

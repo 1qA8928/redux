@@ -11,6 +11,9 @@ const els = {
   btnAutofill: $("btn-autofill"), btnDoctor: $("btn-doctor"),
   btnExport: $("btn-export"), btnImport: $("btn-import"),
   importFile: $("import-file"), doctorNote: $("doctor-note"),
+  activityList: $("activity-list"), activityNote: $("activity-note"),
+  btnSummarize: $("btn-summarize"), summaryList: $("summary-list"),
+  summaryHint: $("summary-hint"),
 };
 
 let lastDoctor = null;
@@ -106,11 +109,36 @@ async function refreshBriefSize() {
   } catch { els.briefSize.textContent = "brief ≈ —"; }
 }
 
+function fmtTime(t) {
+  const d = new Date(t);
+  return Number.isNaN(d.getTime()) ? String(t ?? "") : d.toLocaleString();
+}
+
+function describeEvent(e) {
+  const bits = [e.kind];
+  if (e.outcome && e.outcome !== "null") bits.push(e.outcome);
+  if (e.detail) bits.push(`\u2014 ${e.detail}`);
+  return bits.join(" ");
+}
+
+async function refreshActivity() {
+  try {
+    const { events, count } = await api("/api/activity");
+    els.activityNote.textContent = count
+      ? `${count} event${count === 1 ? "" : "s"} (newest first, local + free)`
+      : "";
+    els.activityList.innerHTML = events.length
+      ? events.map((e) => `<li><span class="sha">${esc(fmtTime(e.t))}</span> ${esc(e.agent || "?")} · ${esc(describeEvent(e))}</li>`).join("")
+      : `<li class="dim">no activity yet \u2014 press Run</li>`;
+  } catch { /* panel keeps its last state when the server is unreachable */ }
+}
+
 async function refresh() {
   try {
     const status = await api("/api/status");
     renderStatus(status);
     await refreshBriefSize();
+    await refreshActivity();
   } catch (e) {
     els.repoPath.textContent = `server error: ${e.message}`;
   }
@@ -214,6 +242,23 @@ els.importFile.addEventListener("change", async () => {
     await refresh();
   } catch (err) { appendConsole(`[ui] import failed: ${err.message}\n`); }
   els.importFile.value = "";
+});
+
+els.btnSummarize.addEventListener("click", async () => {
+  appendConsole("[ui] summarizing recent activity…\n");
+  els.summaryList.innerHTML = "";
+  try {
+    const { bullets, model, eventsUsed } = await api("/api/summarize", { method: "POST", body: JSON.stringify({}) });
+    els.summaryHint.classList.add("hidden");
+    els.summaryList.innerHTML = bullets.length
+      ? bullets.map((b) => `<li>${esc(b)}</li>`).join("")
+      : `<li class="dim">no bullets returned (${esc(model)}, ${eventsUsed} events)</li>`;
+    appendConsole(`[ui] summary done — ${bullets.length} bullets from ${eventsUsed} events (${model})\n`);
+  } catch (err) {
+    els.summaryHint.classList.remove("hidden");
+    els.summaryHint.textContent = err.message;
+    appendConsole(`[ui] summarize failed: ${err.message}\n`);
+  }
 });
 
 els.btnStop.addEventListener("click", async () => {

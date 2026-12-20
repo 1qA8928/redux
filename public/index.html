@@ -108,6 +108,7 @@
         <li><strong>Run one turn first.</strong> Smoke-test a single agent before a full relay. Watch the console; stop anytime.</li>
         <li><strong>Run Redux.</strong> Each agent works, commits, updates the handoff, then passes the baton. Tired agents are skipped; when all are out, Redux waits for the earliest reset.</li>
         <li><strong>Move projects.</strong> Export state downloads one file with the goal, handoff, and history. Import it on another project to continue there.</li>
+        <li><strong>Track activity.</strong> The panel below logs every run and turn (free, auto-refreshing). Summarize needs a free <code>GEMINI_API_KEY</code> — see README.</li>
       </ol>
       <div class="token-box mono">
         tokens spent by this dashboard: <strong>0</strong><br>
@@ -116,6 +117,19 @@
       </div>
     </section>
   </div>
+
+  <section class="panel">
+    <div class="panel-head"><span class="corner">+</span> activity <span class="corner">+</span></div>
+    <p class="panel-note">Every run and agent turn is logged here, newest first. Listing is local and free; only Summarize can spend anything (your own Gemini quota, and only when you press it).</p>
+    <div class="row">
+      <button id="btn-summarize" class="btn btn-ghost" title="Summarize recent activity with Gemini (needs a free GEMINI_API_KEY)">Summarize</button>
+      <span id="activity-note" class="dim small"></span>
+    </div>
+    <p id="summary-hint" class="panel-note">Summaries need a free <code>GEMINI_API_KEY</code> (see README). Without it, Summarize just shows a hint — no network call is made.</p>
+    <ul id="summary-list" class="guide"></ul>
+    <div class="divider" aria-hidden="true"></div>
+    <ol id="activity-list" class="commit-list mono"></ol>
+  </section>
 </main>
 
 <footer class="footer mono dim">
